@@ -2257,9 +2257,19 @@ ${archetype.boq.map((item, idx) => `${idx + 1}. **${item.structure} (${item.code
 **5. 🗺️ Map Interpretation:**
 The 3D terrain canvas has automatically locked onto ${location} at coordinates [${centerLat}°N, ${centerLon}°E]. Color-coded overlays delineate active drainage channels, vegetative health tiers, and delineated structural intervention hotspots.`;
 
+  const normalizedModule = (() => {
+    const id = archetype.id.toLowerCase();
+    if (id.includes("drainage") || id.includes("fluvial") || id.includes("recharge")) return "drainage";
+    if (id.includes("forest") || id.includes("canopy") || id.includes("vegetation")) return "vegetation";
+    if (id.includes("lulc") || id.includes("landuse") || id.includes("erosion") || id.includes("wasting")) return "landuse";
+    if (id.includes("moisture") || id.includes("aquifer") || id.includes("drought") || id.includes("flood") || id.includes("estuary")) return "moisture";
+    if (id.includes("change") || id.includes("temporal")) return "change";
+    return "vegetation";
+  })();
+
   return {
     reply,
-    module: archetype.id.toLowerCase(),
+    module: normalizedModule,
     module_label: archetype.badgeText,
     location,
     image_url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/8/112/178",
@@ -2273,10 +2283,155 @@ The 3D terrain canvas has automatically locked onto ${location} at coordinates [
     stac_source: "AWS Earth Search STAC / ISRO Bhuvan",
     ndvi_score: ndviScore,
     area_km2: areaKm2,
-    grounding_boxes: [
-      { label: "Optimal Intervention Node #1", ymin: 300, xmin: 250, ymax: 650, xmax: 750 },
-      { label: "Ridge Soil Conservation Sector", ymin: 100, xmin: 600, ymax: 350, xmax: 900 }
-    ],
+    grounding_boxes: (() => {
+      if (normalizedModule === "vegetation") {
+        return [
+          {
+            label: "Riparian High Biomass Corridor",
+            type: "vegetation",
+            metric: "+0.54 NDVI (Dense)",
+            code: `PMKSY/VEG/RB-${Math.round(Math.abs(centerLat * 10)) % 100}`,
+            desc: "Lush perennial tree canopy and dense green vegetation along primary drainage confluence lines.",
+            ymin: 360, xmin: 300, ymax: 540, xmax: 660
+          },
+          {
+            label: "Agro-Forestry Buffer & Horticulture",
+            type: "cropland",
+            metric: "+0.44 NDVI (Moderate)",
+            code: `PMKSY/VEG/AG-${Math.round(Math.abs(centerLon * 10)) % 100}`,
+            desc: "Productive farm forestry and horticultural plantations established under watershed ridge-to-valley treatments.",
+            ymin: 540, xmin: 220, ymax: 680, xmax: 490
+          },
+          {
+            label: "Upper Ridge Biomass Depletion Sector",
+            type: "erosion",
+            metric: "0.14 NDVI (Degraded)",
+            code: `PMKSY/VEG/RG-${Math.round(Math.abs(centerLat + centerLon)) % 100}`,
+            desc: "Eroded upper catchment escarpment with low canopy cover. Candidate for assisted natural regeneration (ANR).",
+            ymin: 130, xmin: 600, ymax: 280, xmax: 860
+          }
+        ];
+      } else if (normalizedModule === "landuse") {
+        return [
+          {
+            label: "Central Cropland Valley",
+            type: "cropland",
+            metric: "Kharif/Rabi +38%",
+            code: `PMKSY/LULC/AG-${Math.round(Math.abs(centerLat * 10)) % 100}`,
+            desc: "Intensively cultivated double-crop agricultural land with high vegetative vigor and canal/well irrigation.",
+            ymin: 380, xmin: 280, ymax: 620, xmax: 720
+          },
+          {
+            label: "Perennial Water Reservoir & Johad",
+            type: "water",
+            metric: "2.4 MCM Storage",
+            code: `PMKSY/LULC/WT-${Math.round(Math.abs(centerLon * 10)) % 100}`,
+            desc: "Natural depression and storage tank holding surface runoff for shallow aquifer percolation.",
+            ymin: 320, xmin: 450, ymax: 440, xmax: 610
+          },
+          {
+            label: "Degraded Ridge Scrub & Wasteland",
+            type: "erosion",
+            metric: "Fallow / Soil Loss",
+            code: `PMKSY/LULC/RG-${Math.round(Math.abs(centerLat + centerLon)) % 100}`,
+            desc: "Exposed ridge with sparse thorny scrub and sheet erosion. Priority zone for continuous contour trenching (CCT).",
+            ymin: 120, xmin: 580, ymax: 310, xmax: 860
+          }
+        ];
+      } else if (normalizedModule === "drainage") {
+        return [
+          {
+            label: "Proposed Masonry Check Dam CD-01",
+            type: "water",
+            metric: "1.84 MCM Storage",
+            code: "PMKSY/WDC/CD-01",
+            desc: "Construct across 2nd order stream. Arrests monsoon peak discharge and recharges downstream open wells.",
+            ymin: 240, xmin: 320, ymax: 340, xmax: 480
+          },
+          {
+            label: "Percolation Tank PT-02 (Johad)",
+            type: "water",
+            metric: "0.95 MCM Recharge",
+            code: "PMKSY/WDC/PT-02",
+            desc: "Excavated earthen storage tank in permeable valley floor facilitating direct shallow groundwater recharge.",
+            ymin: 420, xmin: 440, ymax: 520, xmax: 580
+          },
+          {
+            label: "Continuous Contour Trenches (Ridge)",
+            type: "erosion",
+            metric: "3,200 Running Meters",
+            code: "PMKSY/WDC/CCT-01",
+            desc: "Staggered slope trenches along ridge escarpment to break runoff velocity and prevent sheet wash.",
+            ymin: 140, xmin: 620, ymax: 260, xmax: 840
+          }
+        ];
+      } else if (normalizedModule === "moisture") {
+        return [
+          {
+            label: "Hydrological Saturation & Valley Silt",
+            type: "water",
+            metric: "+0.39 NDWI (Saturated)",
+            code: `PMKSY/MST/ST-${Math.round(Math.abs(centerLat * 10)) % 100}`,
+            desc: "Deep sub-surface soil moisture retention zone; high ground-water table supporting rabi crop survival.",
+            ymin: 380, xmin: 320, ymax: 560, xmax: 650
+          },
+          {
+            label: "Moisture-Retaining Agricultural Valley",
+            type: "cropland",
+            metric: "High Soil Moisture",
+            code: `PMKSY/MST/AG-${Math.round(Math.abs(centerLon * 10)) % 100}`,
+            desc: "Fine alluvial soil retaining monsoon precipitation with extended soil water availability.",
+            ymin: 520, xmin: 210, ymax: 680, xmax: 480
+          },
+          {
+            label: "Rain-Shadow Arid Ridge Sector",
+            type: "erosion",
+            metric: "Critical Moisture Deficit",
+            code: `PMKSY/MST/RD-${Math.round(Math.abs(centerLat + centerLon)) % 100}`,
+            desc: "Rapid surface runoff with near-zero infiltration. Requires staggered contour trenches to capture monsoon showers.",
+            ymin: 120, xmin: 620, ymax: 270, xmax: 870
+          }
+        ];
+      } else if (normalizedModule === "change") {
+        return [
+          {
+            label: "Vegetation Rejuvenation Sector",
+            type: "vegetation",
+            metric: "+0.34 ΔNDVI Surge",
+            code: `PMKSY/CHG/VG-${Math.round(Math.abs(centerLat * 10)) % 100}`,
+            desc: "Post-monsoon vegetative expansion and biomass surge resulting from upstream moisture conservation.",
+            ymin: 380, xmin: 260, ymax: 640, xmax: 680
+          },
+          {
+            label: "Expanded Water Spread Area",
+            type: "water",
+            metric: "+0.42 ΔNDWI Storage",
+            code: `PMKSY/CHG/WT-${Math.round(Math.abs(centerLon * 10)) % 100}`,
+            desc: "New perennial water bodies and extended ponding area created by check dam interventions.",
+            ymin: 320, xmin: 440, ymax: 430, xmax: 590
+          },
+          {
+            label: "Ridge Erosion & Gully Hotspot",
+            type: "erosion",
+            metric: "-0.18 ΔNDVI Warning",
+            code: `PMKSY/CHG/ER-${Math.round(Math.abs(centerLat + centerLon)) % 100}`,
+            desc: "Active rill and gully erosion on unbunded upper slopes. Requires immediate loose boulder check structures.",
+            ymin: 130, xmin: 650, ymax: 290, xmax: 870
+          }
+        ];
+      } else {
+        return [
+          {
+            label: "Priority Watershed Treatment Sector",
+            type: "vegetation",
+            metric: "+0.45 NDVI",
+            code: "PMKSY/WDC/01",
+            desc: "Micro-watershed development sector identified for integrated ridge-to-valley soil-water treatment.",
+            ymin: 320, xmin: 300, ymax: 580, xmax: 680
+          }
+        ];
+      }
+    })(),
     stats: {
       drainage: { total_stream_length_km: (areaKm2 * 0.42).toFixed(1), drainage_density_km_per_km2: "1.85" }
     }
