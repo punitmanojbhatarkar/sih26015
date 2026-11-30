@@ -16,9 +16,7 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "YOUR_NVIDIA_API_KEY")
 
 CANDIDATE_GEMINI_MODELS = [
-    "gemini-3.1-flash-lite",
-    "gemini-3.8-flash",
-    "gemini-3.5-flash",
+    "gemini-flash-lite-latest",
     "gemini-flash-latest",
 ]
 
